@@ -1,0 +1,274 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign-queue",
+              "name": "=queue",
+              "value": "={{ (() => { let t = ($json.message && $json.message.text ? $json.message.text : '').trim(); t = t.replace(/^\\/\\w+\\s*/, ''); t = t.normalize('NFD').replace(/[\\u0300-\\u036f]/g, ''); t = t.toLowerCase(); t = t.replace(/\\s*,\\s*/g, ',').replace(/\\s+/g, ' ').trim(); if (!/,\\s*br$/.test(t)) { t = t + ',br'; } return t; })() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9857dfb3-d530-480c-8beb-c0df16ee30bc",
+      "name": "Formatar Entrada (queue)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        256,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.openweathermap.org/data/2.5/weather",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "units",
+              "value": "metric"
+            },
+            {
+              "name": "lang",
+              "value": "=pt_br"
+            },
+            {
+              "name": "q",
+              "value": "={{ $json.queue }}"
+            },
+            {
+              "name": "appid",
+              "value": "={{ $env.OPENWEATHER_API_KEY }}"
+            },
+            {
+              "name": "queue",
+              "value": "={{ $json.queue }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "39c80f9b-edcd-400c-ac1d-7a2b9e0881a0",
+      "name": "Consultar OpenWeather",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        368
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "=🌤️ A temperatura em {{ $json.cidade }} é de {{ $json.temp }}°C.",
+        "additionalFields": {}
+      },
+      "id": "a968d5d2-6ed5-4a57-aa33-8112ffd5a95a",
+      "name": "Enviar Temperatura",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1152,
+        272
+      ],
+      "webhookId": "435bf5bf-47db-4d2c-955a-3a342e005d9d",
+      "credentials": {
+        "telegramApi": {
+          "id": "T8GsGJX1CptLnJB7",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "=❌ Cidade não encontrada. Use o formato Cidade,UF,BR (ex.: São Paulo,SP,BR).",
+        "additionalFields": {}
+      },
+      "id": "43bc5bc0-ad1e-4540-9e16-7f502c1ff021",
+      "name": "Enviar Erro",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1152,
+        464
+      ],
+      "webhookId": "42efac01-18d5-45d4-b5f4-5a6350073791",
+      "credentials": {
+        "telegramApi": {
+          "id": "T8GsGJX1CptLnJB7",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "0d23b1f8-6a82-41d9-8262-2e8693e772e5",
+      "name": "Entrada Telegram",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        32,
+        368
+      ],
+      "webhookId": "c4d82ddd-b4f8-425f-8608-6b96d39ea436",
+      "credentials": {
+        "telegramApi": {
+          "id": "T8GsGJX1CptLnJB7",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = ($('Entrada Telegram').first().json.message && $('Entrada Telegram').first().json.message.text ? $('Entrada Telegram').first().json.message.text : '').trim().replace(/^\\/\\w+\\s*/, '');\nconst partes = raw.split(',').map(p => p.trim()).filter(Boolean);\nconst ufInformado = partes.length >= 2 && partes[1].length > 0;\n\nconst chatId = $('Entrada Telegram').first().json.message.chat.id;\nconst cidade = $json.name;\nconst temp = ($json.main && typeof $json.main.temp === 'number') ? Math.round($json.main.temp) : null;\nconst cod = ufInformado ? $json.cod : '400';\n\nreturn [{\n  json: {\n    chatId,\n    cod,\n    cidade: cidade || null,\n    temp,\n  }\n}];"
+      },
+      "id": "fece594b-bb4f-4280-8c99-acc6ad95074c",
+      "name": "Extrair e formatar dados",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        704,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "condCod",
+              "leftValue": "={{ String($json.cod) }}",
+              "rightValue": "200",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "76bd65ab-071f-4d57-9646-3c276f2a7b2b",
+              "leftValue": "={{ String($json.cidade) }}",
+              "rightValue": "null",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            },
+            {
+              "id": "82d37b88-dfba-4f3b-96a6-e76f543bac49",
+              "leftValue": "={{ String($json.temp) }}",
+              "rightValue": "null",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2d04f68f-9702-47b1-b8c6-af02f5e3b45c",
+      "name": "Cidade Encontrada?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        928,
+        368
+      ]
+    }
+  ],
+  "connections": {
+    "Formatar Entrada (queue)": {
+      "main": [
+        [
+          {
+            "node": "Consultar OpenWeather",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar OpenWeather": {
+      "main": [
+        [
+          {
+            "node": "Extrair e formatar dados",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entrada Telegram": {
+      "main": [
+        [
+          {
+            "node": "Formatar Entrada (queue)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extrair e formatar dados": {
+      "main": [
+        [
+          {
+            "node": "Cidade Encontrada?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cidade Encontrada?": {
+      "main": [
+        [
+          {
+            "node": "Enviar Temperatura",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Enviar Erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "53d33b8843fa0b92c65db0fa15ce57285e9047645ed7ec256728ae215ffe2a93"
+  }
+}
